@@ -29,7 +29,11 @@ OmniHotel/
 │       ├── context/       Auth, Data, Toast providers
 │       ├── hooks/
 │       └── styles/        tokens.css (brand tokens) + app.css
-├── backend/               Django + DRF   (Phase 3)
+├── backend/               Django 5.2 + DRF 3.x (Phase 3)
+│   ├── config/            settings (env-driven), urls (/api/v1/, /admin/, OpenAPI docs)
+│   ├── accounts/          custom User (role + hotel FK), permission matrix + DRF permission class
+│   └── hotel/             models, services.py (business rules), serializers, views, urls,
+│                          exceptions (error format), management/commands/seed_demo.py, tests/
 ├── deployment/            nginx/, scripts/, systemd units (Phase 6)
 └── docs/
 ```
@@ -43,13 +47,26 @@ Page ──calls──▶ services/api.js ──(Phase 2)──▶ services/demo
 
 Pages never touch storage directly; they call `api.*` functions that return Promises and throw
 `ApiError { status, detail, fields }` — the same shape the DRF backend will return
-(`{"detail": "...", "errors": {"field": ["msg"]}}`). Swapping the demo store for HTTP calls in Phase 4
+(`{"status": 400, "detail": "...", "fields": {"field": ["msg"]}}`). Swapping the demo store for HTTP calls in Phase 4
 does not require page rewrites.
 
-**Important:** the demo store's rule checks are a UX preview only. In Phase 3 every rule is
-re-implemented and enforced on the server (permissions, hotel isolation, overlap locking).
+**Important:** the demo store's rule checks are a UX preview only. Since Phase 3 every rule is
+re-implemented and enforced on the server (`backend/hotel/services.py`); the frontend is switched over
+to the API in Phase 4.
 
-## Data model (planned for PostgreSQL — Phase 3)
+## Backend request flow (Phase 3)
+
+```text
+HTTP ─▶ JWTAuthentication ─▶ ActionPermission (role matrix) ─▶ ViewSet (tenant-scoped queryset)
+     ─▶ input serializer (types) ─▶ services.* (transaction + SELECT … FOR UPDATE on the Hotel row,
+        business validation, state transitions, audit log) ─▶ PostgreSQL constraints ─▶ output serializer
+```
+
+## Data model (PostgreSQL — implemented in Phase 3)
+
+Implemented in `backend/hotel/models.py` and `backend/accounts/models.py`; migration
+`hotel/migrations/0001_initial.py` (also enables the `btree_gist` extension). `UserProfile` below is the
+custom `accounts.User` (role + hotel). Every business table has `hotel_id` (tenant), `created_at`, `updated_at`.
 
 ```mermaid
 erDiagram
@@ -82,17 +99,32 @@ erDiagram
 * **Room display status** (derived): `maintenance` (active block) › `occupied` (open Stay) ›
   `dirty`/`cleaning` › `available`.
 * **HousekeepingTask**: `pending → in_progress → completed`.
-* **MaintenanceBlock**: `scheduled → active → completed`, or `cancelled`.
-* **Invoice**: `draft → issued → partially_paid → paid`; `void`.
+* **MaintenanceBlock**: stored `scheduled → completed | cancelled`; displayed `scheduled / active / expired`
+  derived from today's date. Completing a started block sets the room `dirty` and queues a deep clean.
+* **Invoice**: `open` (guest in house) `→ issued` (checkout / cancellation fee) `→ partially_paid → paid`; `void`.
+  Totals (`subtotal`, `tax_amount`, `total`, `amount_paid`) are recomputed by `services.refresh_invoice()`
+  after every charge, payment, date change or checkout.
+* **Stay**: `in_house → completed` (one per reservation; partial unique index: one in-house stay per room).
+
+Joins: `Reservation` → `Guest`, `Room`, `RoomType`, `RatePlan` (→ `CancellationPolicy`); `Stay`/`Invoice` are
+one-to-one with `Reservation`; `Charge` → `Reservation`; `Payment` → `Invoice`; `HousekeepingTask` → `Room`
+(+ optional `Reservation`, assignee `User`); `MaintenanceBlock` → `Room`. The rate is copied onto the
+reservation (`nightly_rate`) at booking time so later rate-plan edits never change existing bookings.
 
 ### Key constraints
 
 * `Room (hotel, number)` unique; `RoomType (hotel, code)` unique; `RatePlan (room_type, code)` unique.
-* No overlapping active reservations per room: checked inside a transaction with
-  `select_for_update()` on the room row (and a PostgreSQL exclusion constraint on
-  `daterange(check_in, check_out)` where feasible).
-* Money stored as `DecimalField(max_digits=12, decimal_places=2)`; the demo frontend uses integer
-  cents to avoid floating-point errors.
+* `Room (hotel, lower(number))`, `Guest (hotel, lower(email))`, `CancellationPolicy (hotel, lower(name))`,
+  `Reservation (hotel, code)`, `Invoice (hotel, number)` unique.
+* **No double booking** — two layers: (1) every booking-affecting write runs in a transaction that locks the
+  hotel row (`SELECT … FOR UPDATE`) and re-checks overlaps; (2) PostgreSQL exclusion constraint
+  `no_double_booking`: `EXCLUDE USING gist (room_id WITH =, daterange(check_in, check_out) WITH &&)
+  WHERE status IN ('pending','confirmed','checked_in')`. A race that slips past (1) fails at (2) and is
+  returned as HTTP 409.
+* Partial unique indexes: one in-house `Stay` per room; one open `HousekeepingTask` per (room, type).
+* Check constraints: `check_out > check_in`, `end_date >= start_date`, positive money, capacity/quantity ranges.
+* Money stored as `DecimalField(max_digits=12, decimal_places=2)` and serialised as exact strings; the
+  demo frontend uses integer cents to avoid floating-point errors.
 
 ## Roles & permissions (summary)
 

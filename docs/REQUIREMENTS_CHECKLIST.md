@@ -7,120 +7,122 @@ Status legend:
 
 | Status | Meaning |
 |---|---|
-| ✅ Done | Implemented **and** persisted in PostgreSQL via the Django API, verified |
-| 🟡 Frontend demo | UI built and interactive; business rules run in a browser-side demo store (`localStorage`). **Not** persisted to a server yet |
+| ✅ Done | Implemented and **verified by automated tests** (backend: `backend/hotel/tests/`, PostgreSQL) |
+| 🟡 Frontend demo | UI built and interactive, but still running on the browser demo store (`localStorage`) |
 | ⬜ Not started | Nothing implemented yet |
 
-> Current phase: **Phase 2 — frontend complete for review.** Nothing is ✅ yet, because the backend
-> (Phase 3) has not been started by design.
+> Current phase: **Phase 3 — backend complete.** Django REST API + PostgreSQL implement every rule server-side
+> (23/23 API tests pass). The React screens are **not yet connected** to the API — that is Phase 4. Until then the
+> UI column stays 🟡.
 
 ## Roles (PDF §1)
 
-| Role | Frontend (demo) | Server-side enforcement |
+| Role | Frontend | Server-side enforcement |
 |---|---|---|
-| Guest | 🟡 booking portal, own reservations/invoices, profile | ⬜ |
-| Receptionist | 🟡 front desk, bookings, guests, charges, billing | ⬜ |
-| Housekeeper | 🟡 own housekeeping tasks, room status | ⬜ |
-| Manager | 🟡 everything incl. rooms, rates, maintenance, reports, users | ⬜ |
+| Guest | 🟡 booking portal, own reservations/invoices, profile | ✅ own records only (others → 404) |
+| Receptionist | 🟡 front desk, bookings, guests, charges, billing | ✅ |
+| Housekeeper | 🟡 own housekeeping tasks, room status | ✅ own + unassigned tasks only |
+| Manager | 🟡 everything incl. rooms, rates, maintenance, reports, users | ✅ own hotel only |
 
 ## 7-step workflow (PDF §2)
 
-| # | Step | Frontend (demo) | Backend |
+| # | Step | Frontend | Backend (API + DB writes) |
 |---|---|---|---|
-| 1 | Guest selects dates | 🟡 Book a stay / Booking engine, date validation | ⬜ |
-| 2 | Rate quote | 🟡 nightly × nights + VAT, per rate plan | ⬜ |
-| 3 | Reservation | 🟡 availability re-checked at confirm time | ⬜ |
-| 4 | Arrival check-in | 🟡 Front desk → creates Stay, room Occupied | ⬜ |
-| 5 | Service charges | 🟡 posted to in-house reservation, updates invoice | ⬜ |
-| 6 | Checkout | 🟡 closes Stay, issues invoice | ⬜ |
-| 7 | Room cleaning | 🟡 checkout → room Dirty + auto housekeeping task → completed → room Clean | ⬜ |
+| 1 | Guest selects dates | 🟡 | ✅ `GET availability/` (date validation, capacity, blocked rooms excluded) |
+| 2 | Rate quote | 🟡 | ✅ `POST quotes/` nightly × nights + VAT, policy attached |
+| 3 | Reservation | 🟡 | ✅ `POST reservations/` re-check under lock, rate locked on booking |
+| 4 | Arrival check-in | 🟡 | ✅ creates `Stay`, opens invoice, room → occupied |
+| 5 | Service charges | 🟡 | ✅ `POST charges/` → invoice totals recomputed |
+| 6 | Checkout | 🟡 | ✅ closes `Stay`, invoice issued, room → dirty, cleaning task created |
+| 7 | Room cleaning | 🟡 | ✅ task start → room cleaning; complete → room clean/available |
+
+Test: `WorkflowTests.test_complete_booking_to_housekeeping_workflow` runs all 7 steps across 3 roles.
 
 ## Core business rules (PDF §3)
 
-| Rule | Frontend (demo) | Backend (DB constraint / transaction) |
+| Rule | Backend enforcement | Test |
 |---|---|---|
-| No double booking | 🟡 overlap check on create/move | ⬜ `select_for_update` + exclusion check |
-| Rooms blocked during maintenance | 🟡 excluded from availability; conflicting blocks rejected | ⬜ |
-| Check-out triggers cleaning status | 🟡 | ⬜ |
+| No double booking | ✅ hotel-row lock + re-check, **plus PostgreSQL exclusion constraint** `no_double_booking` | `test_no_double_booking_api`, `test_no_double_booking_database_constraint`, `test_back_to_back_stays_are_allowed` |
+| Rooms blocked during maintenance | ✅ excluded from availability, booking/check-in rejected, conflicting blocks rejected | `test_maintenance_blocks_room` |
+| Check-out triggers cleaning status | ✅ room → dirty + `checkout_clean` task | workflow test |
 
-## Mandatory features (PDF §5) — each needs UI, model, API, authZ, validation, success/error state
+## Mandatory features (PDF §5)
 
-| ID | Feature | UI screen | Frontend (demo) | Model | API | AuthZ | Validation |
-|---|---|---|---|---|---|---|---|
-| F01 | Room types & rate plans | Room types & rates | 🟡 | ⬜ | ⬜ | ⬜ | 🟡 client |
-| F02 | Room inventory | Rooms | 🟡 | ⬜ | ⬜ | ⬜ | 🟡 client (unique number) |
-| F03 | Availability search | Booking engine / Book a stay | 🟡 | ⬜ | ⬜ | ⬜ | 🟡 client |
-| F04 | Reservation calendar | Calendar (timeline + list) | 🟡 | ⬜ | ⬜ | ⬜ | 🟡 client |
-| F05 | Guest profiles | Guests / My profile | 🟡 | ⬜ | ⬜ | ⬜ | 🟡 client |
-| F06 | Check-in & check-out | Front desk | 🟡 | ⬜ | ⬜ | ⬜ | 🟡 client |
-| F07 | Housekeeping assignments | Housekeeping | 🟡 | ⬜ | ⬜ | ⬜ | 🟡 client |
-| F08 | Maintenance blocking | Maintenance | 🟡 | ⬜ | ⬜ | ⬜ | 🟡 client |
-| F09 | Service charges | Service charges | 🟡 | ⬜ | ⬜ | ⬜ | 🟡 client |
-| F10 | Invoices & payments (simulated) | Billing | 🟡 | ⬜ | ⬜ | ⬜ | 🟡 client |
-| F11 | Cancellation rules | Settings → policies, reservation cancel | 🟡 | ⬜ | ⬜ | ⬜ | 🟡 client |
-| F12 | Occupancy & revenue dashboards | Dashboard / Reports | 🟡 computed from stored records | ⬜ | ⬜ | ⬜ | — |
+| ID | Feature | UI | Model | API | AuthZ | Validation |
+|---|---|---|---|---|---|---|
+| F01 | Room types & rate plans | 🟡 | ✅ | ✅ `room-types/`, `rate-plans/` | ✅ | ✅ |
+| F02 | Room inventory | 🟡 | ✅ | ✅ `rooms/` (+ derived status) | ✅ | ✅ unique number |
+| F03 | Availability search | 🟡 | ✅ | ✅ `availability/`, `quotes/` | ✅ | ✅ |
+| F04 | Reservation calendar | 🟡 | ✅ | ✅ `reservations/`, `calendar/` | ✅ | ✅ |
+| F05 | Guest profiles | 🟡 | ✅ | ✅ `guests/` | ✅ | ✅ |
+| F06 | Check-in & check-out | 🟡 | ✅ `Stay` | ✅ `check-in/`, `check-out/`, `stays/` | ✅ | ✅ |
+| F07 | Housekeeping assignments | 🟡 | ✅ | ✅ `housekeeping-tasks/` + assign/start/complete | ✅ | ✅ |
+| F08 | Maintenance blocking | 🟡 | ✅ | ✅ `maintenance-blocks/` + complete/cancel | ✅ | ✅ |
+| F09 | Service charges | 🟡 | ✅ | ✅ `charges/` + void | ✅ | ✅ |
+| F10 | Invoices & payments (simulated) | 🟡 | ✅ | ✅ `invoices/`, `payments/` | ✅ | ✅ cannot exceed balance |
+| F11 | Cancellation rules | 🟡 | ✅ | ✅ `cancellation-policies/`, `cancel-preview/`, `cancel/` | ✅ | ✅ |
+| F12 | Occupancy & revenue dashboards | 🟡 | (computed) | ✅ `reports/summary/`, `reports/dashboard/` | ✅ | ✅ date range |
 
 ## Integration expectations (PDF §6)
 
 | Item | Status |
 |---|---|
-| Changes cascade to related status / counts / reports | 🟡 (single shared store) |
-| Empty states | 🟡 |
-| Form errors (field-level) | 🟡 |
-| Confirmation for destructive actions | 🟡 |
-| Permission-denied handling | 🟡 client route/action guards (server ⬜) |
+| Changes cascade to related status / counts / reports | ✅ server-side (`test_report_reflects_new_records`) · UI 🟡 |
+| Empty states, form errors, confirmations | 🟡 UI built; ✅ API returns field-level errors |
+| Permission-denied handling | ✅ API 401/403/404 · 🟡 UI guards |
 
-## Screens (PDF §7)
+## Database (PDF §8)
 
-Booking engine 🟡 · Calendar 🟡 · Front desk 🟡 · Housekeeping 🟡 · Billing 🟡 · Reports 🟡
-Additional: Login, Dashboard, Rooms, Room types & rates, Guests, Maintenance, Service charges,
-Users & roles, Settings, Guest portal (Book a stay, My stays, My profile) — all 🟡.
+✅ Hotel, RoomType, Room, RatePlan, Reservation, Guest, Stay, HousekeepingTask, Charge, Invoice + User, CancellationPolicy,
+MaintenanceBlock, Payment, AuditLog · FKs · unique/check/exclusion constraints · timestamps · status choices · tenant
+ownership · indexes · migrations · seed command (`seed_demo`). Joins and state transitions: `docs/ARCHITECTURE.md`.
 
-## Database (PDF §8) — ⬜ Phase 3
+## API (PDF §9)
 
-Hotel, RoomType, Room, RatePlan, Reservation, Guest, Stay, HousekeepingTask, Charge, Invoice
-(+ User/Profile, MaintenanceBlock, Payment, CancellationPolicy, AuditLog). FKs, unique constraints,
-timestamps, status choices, ownership, indexes, migrations, seed data.
+✅ `/api/v1/` list/detail/create/update + status-transition actions · JWT login/refresh/logout · `/me` · role authZ ·
+pagination · search/filter/ordering · consistent errors · OpenAPI (`/api/v1/schema/`, `/api/v1/docs/`) · `docs/API.md`.
 
-## API (PDF §9) — ⬜ Phase 3
-
-`/api/v1/` list/detail/create/update/transitions, JWT login/refresh/logout, `/me`, role authZ,
-pagination, search/filter, consistent errors, OpenAPI docs.
-
-## Deployment (PDF §10) — ⬜ Phase 6
-
-Browser → Nginx (HTTPS) → Gunicorn/Django → PostgreSQL; env vars, production settings, static files,
-migrations, `/api/v1/health/`, documented setup.
-
-## Security (PDF §11) — ⬜ Phase 3+
-
-Server-side permissions, hashed passwords, safe input handling, CSRF/CORS, secret management,
-audit records, no real customer/payment data.
-
-## Acceptance scenarios (PDF §12) — to be evidenced in Phase 5
-
-| # | Scenario | Status |
-|---|---|---|
-| 1 | Guest creates valid record, persisted | ⬜ (demo-only now) |
-| 2 | Dates → quote → reservation → check-in with visible status | ⬜ (demo-only now) |
-| 3 | Invalid request → field-level feedback | ⬜ (client-side only now) |
-| 4 | No access to protected actions / other tenant's data | ⬜ |
-| 5 | Search, filter, pagination on saved DB records | ⬜ |
-| 6 | Report reflects new / updated records | ⬜ (demo-only now) |
-| 7 | Clean setup via README + migrations | ⬜ |
-
-## Submission (PDF §13 + HR)
-
-GitHub repo ⬜ · README ⬜ · schema/migrations/seed ⬜ · API docs ⬜ · screenshots ⬜ ·
-10–15 min video ⬜ · public deployment URL ⬜ · test credentials ⬜ · architecture diagram 🟡 (docs/ARCHITECTURE.md) ·
-known limitations ⬜
-
-## Branding (HR §2)
+## Deployment (PDF §10) — Phase 6
 
 | Item | Status |
 |---|---|
-| Official logo (`frontend/public/omniteckno-logo.png`, copied unmodified from `references/logo.png`) on login, sidebar, dashboard | 🟡 |
-| Accent `#00AEFF` and background `#060B14` **sampled from the official logo pixels** | ✅ verified from asset |
-| Other surface / text tones approximated from the website screenshot | approximation |
-| Centralised tokens in `frontend/src/styles/tokens.css` | 🟡 |
-| Responsive desktop / tablet / mobile | 🟡 |
+| Env vars, production settings (`DEBUG=False` hardening, proxy SSL header, HSTS) | ✅ settings; `check --deploy` clean apart from HSTS subdomain/preload (domain-dependent) |
+| Health endpoint `/api/v1/health/` | ✅ |
+| Nginx, Gunicorn, systemd, HTTPS on a VPS | ⬜ (needs your approval) |
+
+## Security (PDF §11)
+
+| Item | Status |
+|---|---|
+| Server-side permissions + tenant isolation | ✅ tested |
+| Hashed passwords (Django PBKDF2) + password validators | ✅ |
+| Safe input handling (ORM only, typed serializers, length limits) | ✅ |
+| CORS allow-list (`CORS_ALLOWED_ORIGINS`), CSRF on session/admin, JWT in header | ✅ |
+| Secret management (`backend/.env`, git-ignored; `.env.example` committed) | ✅ |
+| Audit records (`audit-logs/`, incl. login/logout and every state change) | ✅ |
+| Login rate limit (10/min) | ✅ tested |
+| No real customer/payment data | ✅ fictional seed, simulated payments |
+| Secure file uploads | n/a — no uploads in scope |
+
+## Acceptance scenarios (PDF §12)
+
+| # | Scenario | API | Through the UI |
+|---|---|---|---|
+| 1 | Guest creates valid record, persisted | ✅ | Phase 4 |
+| 2 | Dates → quote → reservation → check-in with status updates | ✅ | Phase 4 |
+| 3 | Invalid request → field-level feedback | ✅ | Phase 4 |
+| 4 | No access to protected actions / other tenant's data | ✅ | Phase 4 |
+| 5 | Search, filter, pagination on saved DB records | ✅ | Phase 4 |
+| 6 | Report reflects new / updated records | ✅ | Phase 4 |
+| 7 | Clean setup via README + migrations | ✅ locally (migrate + seed_demo on empty DB) | — |
+
+## Submission (PDF §13 + HR)
+
+GitHub repo ⬜ (not pushed — needs permission) · README 🟡 (backend section added) · schema/migrations/seed ✅ ·
+API docs ✅ · screenshots ⬜ · walkthrough video ⬜ · deployment URL ⬜ · test credentials ✅ · architecture diagram ✅ ·
+known limitations 🟡 (README)
+
+## Branding (HR §2)
+
+Unchanged from Phase 2: official logo on login, sidebar, dashboard; accent `#00AEFF` / background `#060B14` sampled from
+the logo file; other tones approximated from the website screenshot.

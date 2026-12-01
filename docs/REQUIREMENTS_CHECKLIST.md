@@ -7,13 +7,13 @@ Status legend:
 
 | Status | Meaning |
 |---|---|
-| ✅ Done | Implemented and **verified by automated tests** (backend `backend/hotel/tests/` on PostgreSQL; browser E2E `frontend/tests/e2e-browser.mjs`) |
-| 🔵 Connected | UI reads/writes the real API (pages load PostgreSQL data, 0 JS errors), but the specific UI action was not driven by the browser E2E — the same API action is covered by the backend tests |
+| ✅ Done | Implemented and **verified by automated tests** (backend `backend/hotel/tests/` on PostgreSQL; browser E2E `frontend/tests/e2e-*.mjs`) |
+| 📄 Documented | Designed, documented and templated, not executed |
 | ⬜ Not started | Nothing implemented yet |
 
-> Current phase: **Phase 4 — React frontend connected to the Django API.** No browser-only data remains in the app.
-> Evidence: backend 23/23 tests; browser E2E all checks PASS (36 role/route checks + 7-step workflow + double booking +
-> validation + permissions, 0 JS errors, 0 server errors); frontend unit checks 28/28.
+> Current phase: **Phase 5 — testing & documentation complete (local).** No browser-only data remains in the app.
+> Evidence ([`TESTING.md`](TESTING.md)): backend 23/23 · unit 29/29 · build ✅ · browser workflow 64/64 · modules
+> 13/13 · responsive 35/35 · 0 JS errors · 0 server errors. Not deployed (Phase 6 needs approval).
 
 ## Roles (PDF §1)
 
@@ -50,17 +50,17 @@ Tests: `WorkflowTests.test_complete_booking_to_housekeeping_workflow` (API, 3 ro
 
 | ID | Feature | UI | Model | API | AuthZ | Validation |
 |---|---|---|---|---|---|---|
-| F01 | Room types & rate plans | 🔵 | ✅ | ✅ `room-types/`, `rate-plans/` | ✅ | ✅ |
-| F02 | Room inventory | 🔵 | ✅ | ✅ `rooms/` (+ derived status) | ✅ | ✅ unique number |
+| F01 | Room types & rate plans | ✅ | ✅ | ✅ `room-types/`, `rate-plans/` | ✅ | ✅ |
+| F02 | Room inventory | ✅ | ✅ | ✅ `rooms/` (+ derived status) | ✅ | ✅ unique number |
 | F03 | Availability search | ✅ | ✅ | ✅ `availability/`, `quotes/` | ✅ | ✅ |
 | F04 | Reservation calendar | ✅ | ✅ | ✅ `reservations/`, `calendar/` | ✅ | ✅ |
 | F05 | Guest profiles | ✅ | ✅ | ✅ `guests/` | ✅ | ✅ |
 | F06 | Check-in & check-out | ✅ | ✅ `Stay` | ✅ `check-in/`, `check-out/`, `stays/` | ✅ | ✅ |
 | F07 | Housekeeping assignments | ✅ | ✅ | ✅ `housekeeping-tasks/` + assign/start/complete | ✅ | ✅ |
-| F08 | Maintenance blocking | 🔵 | ✅ | ✅ `maintenance-blocks/` + complete/cancel | ✅ | ✅ |
+| F08 | Maintenance blocking | ✅ | ✅ | ✅ `maintenance-blocks/` + complete/cancel | ✅ | ✅ |
 | F09 | Service charges | ✅ | ✅ | ✅ `charges/` + void | ✅ | ✅ |
 | F10 | Invoices & payments (simulated) | ✅ | ✅ | ✅ `invoices/`, `payments/` | ✅ | ✅ cannot exceed balance |
-| F11 | Cancellation rules | 🔵 | ✅ | ✅ `cancellation-policies/`, `cancel-preview/`, `cancel/` | ✅ | ✅ |
+| F11 | Cancellation rules | ✅ | ✅ | ✅ `cancellation-policies/`, `cancel-preview/`, `cancel/` | ✅ | ✅ |
 | F12 | Occupancy & revenue dashboards | ✅ | (computed) | ✅ `reports/summary/`, `reports/dashboard/` | ✅ | ✅ date range |
 
 ## Integration expectations (PDF §6)
@@ -75,20 +75,21 @@ Tests: `WorkflowTests.test_complete_booking_to_housekeeping_workflow` (API, 3 ro
 
 ✅ Hotel, RoomType, Room, RatePlan, Reservation, Guest, Stay, HousekeepingTask, Charge, Invoice + User, CancellationPolicy,
 MaintenanceBlock, Payment, AuditLog · FKs · unique/check/exclusion constraints · timestamps · status choices · tenant
-ownership · indexes · migrations · seed command (`seed_demo`). Joins and state transitions: `docs/ARCHITECTURE.md`.
+ownership · indexes · migrations · seed command (`seed_demo`). Schema, joins and state transitions: [`DATABASE.md`](DATABASE.md).
 
 ## API (PDF §9)
 
 ✅ `/api/v1/` list/detail/create/update + status-transition actions · JWT login/refresh/logout · `/me` · role authZ ·
 pagination · search/filter/ordering · consistent errors · OpenAPI (`/api/v1/schema/`, `/api/v1/docs/`) · `docs/API.md`.
 
-## Deployment (PDF §10) — Phase 6
+## Deployment (PDF §10) — Phase 6 (documented, not executed)
 
 | Item | Status |
 |---|---|
 | Env vars, production settings (`DEBUG=False` hardening, proxy SSL header, HSTS) | ✅ settings; `check --deploy` clean apart from HSTS subdomain/preload (domain-dependent) |
 | Health endpoint `/api/v1/health/` | ✅ |
-| Nginx, Gunicorn, systemd, HTTPS on a VPS | ⬜ (needs your approval) |
+| Nginx, Gunicorn, systemd, HTTPS on a VPS | 📄 [`DEPLOYMENT.md`](DEPLOYMENT.md) + `deployment/` templates · ⬜ not deployed (needs approval) |
+| Responsive UI (390 / 768 / 1024 / 1440 px) | ✅ `e2e-responsive.mjs` 35/35 |
 
 ## Security (PDF §11)
 
@@ -118,9 +119,18 @@ pagination · search/filter/ordering · consistent errors · OpenAPI (`/api/v1/s
 
 ## Submission (PDF §13 + HR)
 
-GitHub repo ⬜ (not pushed — needs permission) · README 🟡 (backend section added) · schema/migrations/seed ✅ ·
-API docs ✅ · screenshots ⬜ · walkthrough video ⬜ · deployment URL ⬜ · test credentials ✅ · architecture diagram ✅ ·
-known limitations 🟡 (README)
+| Item | Status |
+|---|---|
+| Git repository (private GitHub) | ✅ pushed up to `c8289b0` (Phase 4); Phase 5 commit local until approved |
+| README (prerequisites, env vars, install, migrate, seed, run, test, deploy) | ✅ |
+| Schema / migrations / sample data | ✅ [`DATABASE.md`](DATABASE.md), `backend/*/migrations/`, `seed_demo` |
+| API documentation + example requests | ✅ [`API.md`](API.md) (real responses), OpenAPI at `/api/v1/docs/` |
+| Screenshots of each required module | ✅ [`screenshots/`](screenshots/) (desktop + phone) |
+| 5–10 min walkthrough video / live demo link | ⬜ not produced (needs a person to record) |
+| Deployment URL | ⬜ none — not deployed |
+| Test credentials per role (fictional) | ✅ README |
+| Architecture diagram | ✅ [`ARCHITECTURE.md`](ARCHITECTURE.md), [`DEPLOYMENT.md`](DEPLOYMENT.md) |
+| Known limitations | ✅ README |
 
 ## Branding (HR §2)
 

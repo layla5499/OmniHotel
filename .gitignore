@@ -7,6 +7,9 @@ __pycache__/
 *.pyc
 .venv/
 dist/
-*.logstaticfiles/
+*.log
+staticfiles/
 media/
 e2e-output/
+*.dump
+*.sql

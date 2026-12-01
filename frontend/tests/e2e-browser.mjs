@@ -10,7 +10,7 @@ import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-const OUT = process.argv[2] || 'e2e-output';
+const OUT = path.resolve(process.argv[2] || 'e2e-output'); // absolute: Chrome needs an absolute profile path
 const BASE = 'http://localhost:5173';
 const API = 'http://127.0.0.1:8000/api/v1';
 mkdirSync(OUT, { recursive: true });

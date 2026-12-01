@@ -12,7 +12,8 @@ All data is fictional. **All payments are simulated** — no real card or mobile
 | Tenancy | Every user belongs to one hotel. All queries are scoped to it; another hotel's records answer **404**. |
 | Roles | `guest`, `receptionist`, `housekeeper`, `manager` — enforced server-side (`accounts/permissions.py`). |
 | Money | Exact decimal **strings** with 2 places, e.g. `"14000.00"` (KES). Never floats. |
-| Dates | `YYYY-MM-DD`. Stays are half-open `[check_in, check_out)`; maintenance blocks are inclusive `[start_date, end_date]`. "Today" = hotel time zone (`Africa/Nairobi`). |
+| Dates | `YYYY-MM-DD`. Stays are half-open `[check_in, check_out)`; maintenance blocks are inclusive `[start_date, end_date]`. "Today" = hotel time zone (`Africa/Nairobi`), returned as `time_zone` by `me/` (`hotel.time_zone`) and `hotel/`. Timestamps are ISO 8601 in **UTC** (`…Z`); clients convert them to the hotel time zone for display and "today" comparisons. |
+| Actors | Records expose who acted as `*_by_id` + `*_by_name` (e.g. `posted_by_id`, `created_by_id`, `checked_in_by_id`). |
 | Lists | Paginated: `?page=2&page_size=50` (max 200) → `{count, next, previous, results}`. `?search=`, `?ordering=-check_in`, plus per-resource filters. |
 | Errors | `{"status": 400, "detail": "Please correct the highlighted fields.", "fields": {"check_out": ["Departure must be after arrival."]}, "code": "invalid"}` |
 
@@ -35,7 +36,7 @@ All data is fictional. **All payments are simulated** — no real card or mobile
 | `POST auth/refresh/` | anyone | `{refresh}` → new `{access, refresh}` |
 | `POST auth/logout/` | signed in | `{refresh}` → 205, token blacklisted |
 | `POST auth/register/` | anyone | Guest self-registration (creates account + guest profile) |
-| `GET me/` | signed in | User, role, hotel, guest profile id, permission list |
+| `GET me/` | signed in | User, role, hotel (incl. `time_zone`), guest profile id, permission list |
 | `GET health/` | anyone | `{"status":"ok","database":"ok"}` (503 if DB down) |
 | `GET/PATCH hotel/` | all / manager | Hotel settings (tax rate, check-in/out times) |
 
@@ -73,13 +74,54 @@ All data is fictional. **All payments are simulated** — no real card or mobile
 | View / modify reservations | own (view, cancel) | ✓ | — | ✓ |
 | Check-in / check-out, no-show | — | ✓ | — | ✓ |
 | Guest profiles | own | ✓ | — | ✓ |
-| Post / void charges | — | ✓ (void in-house only) | — | ✓ |
+| Post / void charges | view own folio charges | ✓ (void in-house only) | — | ✓ |
 | Invoices / payments | own (simulated pay) | ✓ | — | ✓ (+ void invoice) |
 | Housekeeping tasks | — | create, assign | own + unassigned; start/complete own | ✓ |
 | Rooms, room types, rate plans | view types/plans | view | view rooms | ✓ manage |
 | Maintenance blocks | — | view | — | ✓ manage |
 | Reports & dashboard | — | ✓ | — | ✓ |
-| Users, policies, hotel settings, audit log | — | — | — | ✓ |
+| Cancellation policy terms | view | view | — | ✓ manage |
+| Users, hotel settings, audit log | — | — | — | ✓ |
+
+## Example responses (captured from the running API, fictional seed data)
+
+`POST auth/login/` → 200 (tokens shortened)
+
+```json
+{"refresh": "<jwt>", "access": "<jwt>",
+ "user": {"id": 4, "username": "diana.manager", "name": "Diana Achieng", "first_name": "Diana", "last_name": "Achieng",
+          "email": "diana.manager@example.com", "role": "manager",
+          "hotel": {"id": 1, "code": "NBO", "name": "OmniHotel Nairobi", "city": "Nairobi, Kenya", "currency": "KES",
+                    "tax_rate": "16.00", "time_zone": "Africa/Nairobi"},
+          "guest_id": null, "permissions": ["*"]}}
+```
+
+`GET reservations/?status=checked_in&page_size=1&ordering=code` → 200 (selected fields)
+
+```json
+{"count": 6, "next": "http://127.0.0.1:8000/api/v1/reservations/?ordering=code&page=2&page_size=1&status=checked_in", "previous": null,
+ "results": [{"id": 16, "code": "OH-1016", "status": "checked_in", "guest_id": 4, "guest_name": "Kofi Mensah",
+   "room_id": 7, "room_number": "201", "room_type_name": "Deluxe King", "rate_plan_name": "Bed & Breakfast",
+   "check_in": "2026-11-29", "check_out": "2026-12-02", "nights": 3, "adults": 2, "children": 0,
+   "nightly_rate": "15800.00", "room_total": "47400.00", "source": "direct",
+   "invoice": {"id": 16, "number": "INV-5016", "status": "partially_paid", "total": "62872.00", "balance": "47072.00"},
+   "stay": {"id": 16, "status": "in_house", "checked_in_at": "2026-11-29T11:35:00Z", "checked_out_at": null}}]}
+```
+
+Validation error — `POST guests/` with `{"first_name":"A","last_name":"","email":"not-an-email","phone":"abc","country":"Kenya"}` → 400
+
+```json
+{"status": 400, "detail": "Please correct the highlighted fields.", "code": "invalid",
+ "fields": {"first_name": ["First name is required."], "last_name": ["Last name is required."],
+            "email": ["Enter a valid email address."], "phone": ["Enter a valid phone number (digits, spaces, +, -)."],
+            "country": ["Use a 2-letter country code (e.g. KE)."]}}
+```
+
+Permission denied — housekeeper `POST reservations/1/check-in/` → 403
+
+```json
+{"status": 403, "detail": "You do not have permission to perform this action.", "fields": {}, "code": "permission_denied"}
+```
 
 ## Example: the 7-step workflow with curl
 

@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { useAction } from '../hooks/useAction.js';
 import { Button, Card, ConfirmDialog, DataTable, EmptyState, Kpi, PageHeader, StatusBadge, Textarea } from '../components/ui.jsx';
 import { ChargeModal, ReservationModal } from '../components/domain.jsx';
-import { fmtDateTime, fmtMoney, todayISO } from '../services/format.js';
+import { dayOf, fmtDateTime, fmtMoney, todayISO } from '../services/format.js';
 import { CHARGE_CATEGORIES } from '../services/rules.js';
 
 export default function Charges() {
@@ -19,7 +19,7 @@ export default function Charges() {
   const [res, setRes] = useState(null);
   const today = todayISO();
   const live = data.charges.filter((c) => !c.voided);
-  const todayTotal = live.filter((c) => c.postedAt.slice(0, 10) === today).reduce((s, c) => s + c.amount, 0);
+  const todayTotal = live.filter((c) => dayOf(c.postedAt) === today) /* API timestamps are UTC → compare in hotel time */.reduce((s, c) => s + c.amount, 0);
   const inHouseOpen = live.filter((c) => data.idx.reservation[c.reservationId]?.status === 'checked_in').reduce((s, c) => s + c.amount, 0);
 
   return (

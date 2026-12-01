@@ -5,7 +5,7 @@ import { useData } from '../context/DataContext.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useAction } from '../hooks/useAction.js';
 import { Button, Card, DataTable, EmptyState, FormAlert, Input, Kpi, Modal, PageHeader, Select, StatusBadge, Tabs, Textarea } from '../components/ui.jsx';
-import { fmtDate, fmtDateTime, todayISO } from '../services/format.js';
+import { dayOf, fmtDate, fmtDateTime, todayISO } from '../services/format.js';
 import { roomStatus } from '../services/rules.js';
 
 const TYPES = { checkout_clean: 'Departure clean', stayover: 'Stay-over service', deep_clean: 'Deep clean', inspection: 'Inspection', turndown: 'Turndown' };
@@ -44,7 +44,7 @@ export default function Housekeeping() {
         <Kpi label={isHK ? 'My open tasks' : 'Open tasks'} value={isHK ? mine.length : open.length} icon={SprayCan} />
         <Kpi label="Unassigned" value={unassigned.length} icon={Hand} tone="warning" />
         <Kpi label="Rooms needing cleaning" value={dirtyRooms.length} icon={SprayCan} tone="danger" hint={dirtyRooms.map((r) => r.number).join(', ') || 'All clean'} />
-        <Kpi label="Completed today" value={done.filter((t) => t.completedAt && t.completedAt.slice(0, 10) === todayISO()).length} icon={CheckCheck} tone="success" />
+        <Kpi label="Completed today" value={done.filter((t) => t.completedAt && dayOf(t.completedAt) === todayISO()).length} icon={CheckCheck} tone="success" />
       </div>
       <div style={{ marginBottom: 14 }}>
         <Tabs value={tab} onChange={setTab} tabs={[

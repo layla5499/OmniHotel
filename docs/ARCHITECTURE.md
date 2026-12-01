@@ -1,5 +1,36 @@
 # OmniHotel — Architecture
 
+> Status: frontend, API and database are implemented and tested locally (see [`TESTING.md`](TESTING.md)).
+> Production deployment is designed and templated ([`DEPLOYMENT.md`](DEPLOYMENT.md)) but **not yet executed**.
+
+## System overview
+
+```mermaid
+flowchart TB
+  subgraph Browser
+    UI["React SPA<br/>pages · components · BookingFlow"]
+    FAC["services/api.js<br/>(page facade)"]
+    ST["services/apiStore.js<br/>role-aware snapshot + mappers"]
+    HT["services/http.js<br/>JWT, refresh, ApiError"]
+    UI --> FAC --> ST --> HT
+  end
+  HT -->|"HTTPS JSON /api/v1"| API
+  subgraph Django["Django + DRF"]
+    API["views / routers<br/>JWT auth · ActionPermission (roles) · tenant-scoped querysets"]
+    SER["serializers<br/>types, field validation, output shapes"]
+    SVC["services.py<br/>business rules · transactions · row locks · audit"]
+    API --> SER --> SVC
+  end
+  SVC -->|"ORM (psycopg 3)"| DB[("PostgreSQL<br/>constraints incl. no_double_booking")]
+```
+
+## Local development topology (what runs today)
+
+```text
+Browser ──▶ http://localhost:5173  Vite dev server (React, HMR)
+                 └─ /api/*  proxied ──▶ http://127.0.0.1:8000  Django runserver ──▶ PostgreSQL 127.0.0.1:5432 / omnihotel_db
+```
+
 ## Target deployment (PDF §10)
 
 ```mermaid
@@ -29,16 +60,16 @@ OmniHotel/
 │       ├── context/       Auth, Data, Toast providers
 │       ├── hooks/
 │       └── styles/        tokens.css (brand tokens) + app.css
-├── backend/               Django 5.2 + DRF 3.x (Phase 3)
+├── backend/               Django 5.2 + DRF 3.x
 │   ├── config/            settings (env-driven), urls (/api/v1/, /admin/, OpenAPI docs)
 │   ├── accounts/          custom User (role + hotel FK), permission matrix + DRF permission class
 │   └── hotel/             models, services.py (business rules), serializers, views, urls,
 │                          exceptions (error format), management/commands/seed_demo.py, tests/
-├── deployment/            nginx/, scripts/, systemd units (Phase 6)
+├── deployment/            nginx/omnihotel.conf, systemd/omnihotel-gunicorn.service (templates)
 └── docs/
 ```
 
-## Frontend data flow (Phase 4)
+## Frontend data flow
 
 ```text
 Page ──▶ services/api.js ──▶ services/apiStore.js ──▶ services/http.js ──fetch──▶ /api/v1/… (Django REST, JWT)
@@ -55,16 +86,16 @@ Page ──▶ services/api.js ──▶ services/apiStore.js ──▶ services
 * Loading (skeleton / session-restore screen), error (retry card), field-level validation (server messages under each
   field), 403 → "Permission denied" toasts/pages, 409 → "Not allowed" with the server's reason.
 
-Pages never touch storage directly; they call `api.*` functions that return Promises and throw
-`ApiError { status, detail, fields }` — the same shape the DRF backend will return
-(`{"status": 400, "detail": "...", "fields": {"field": ["msg"]}}`). Swapping the demo store for HTTP calls in Phase 4
-does not require page rewrites.
+Pages never touch storage or `fetch` directly; they call `api.*` functions that return Promises and throw
+`ApiError { status, detail, fields }`, mirroring the DRF error body
+(`{"status": 400, "detail": "...", "fields": {"field": ["msg"]}}`).
 
-**Important:** the demo store's rule checks are a UX preview only. Since Phase 3 every rule is
-re-implemented and enforced on the server (`backend/hotel/services.py`); the frontend is switched over
-to the API in Phase 4.
+**The server is the authority.** Every business rule, permission and tenant boundary is enforced in
+`backend/hotel/services.py` and the DRF permission classes. The frontend keeps a few pure helpers
+(`services/rules.js`) only for instant display (e.g. a calendar's future room status or a local fee estimate shown
+until the server's preview arrives); writes are always validated by the API.
 
-## Backend request flow (Phase 3)
+## Backend request flow
 
 ```text
 HTTP ─▶ JWTAuthentication ─▶ ActionPermission (role matrix) ─▶ ViewSet (tenant-scoped queryset)
@@ -72,7 +103,9 @@ HTTP ─▶ JWTAuthentication ─▶ ActionPermission (role matrix) ─▶ ViewS
         business validation, state transitions, audit log) ─▶ PostgreSQL constraints ─▶ output serializer
 ```
 
-## Data model (PostgreSQL — implemented in Phase 3)
+## Data model (PostgreSQL)
+
+Full table-by-table explanation: [`DATABASE.md`](DATABASE.md).
 
 Implemented in `backend/hotel/models.py` and `backend/accounts/models.py`; migration
 `hotel/migrations/0001_initial.py` (also enables the `btree_gist` extension). `UserProfile` below is the

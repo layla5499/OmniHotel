@@ -3,7 +3,7 @@
 // NOTE: these exercise the browser demo store. The real acceptance tests run against Django in Phase 5.
 import assert from 'node:assert/strict';
 import * as S from '../src/services/demoStore.js';
-import { addDays, todayISO } from '../src/services/format.js';
+import { addDays, dayOf, setTimeZone, todayISO } from '../src/services/format.js';
 import { invoiceTotals, roomStatus, isRoomBookable } from '../src/services/rules.js';
 
 let pass = 0;
@@ -147,6 +147,12 @@ t('report: invalid range rejected', () => expectErr(() => S.report(mgr, { from: 
 
 // Phase 4 API adapter: exact money conversion and record mapping (no floats, string ids, camelCase).
 const { cents, mappers } = await import('../src/services/apiStore.js');
+t('time zone: UTC API timestamps map to the hotel calendar day', () => {
+  setTimeZone('Africa/Nairobi');
+  assert.equal(dayOf('2026-11-30T22:30:00Z'), '2026-12-01'); // 01:30 in Nairobi is already the next day
+  assert.equal(dayOf('2026-12-01T20:59:00Z'), '2026-12-01');
+  assert.equal(dayOf('2026-12-01T21:00:00Z'), '2026-12-02');
+});
 t('adapter: decimal strings convert to exact integer cents', () => {
   assert.equal(cents('14000.00'), 1400000);
   assert.equal(cents('0.10'), 10);

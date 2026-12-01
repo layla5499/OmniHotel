@@ -1,4 +1,5 @@
-// Date + money helpers. Dates are ISO 'YYYY-MM-DD' strings in local time.
+// Date + money helpers. Dates are ISO 'YYYY-MM-DD' strings. "Today" and timestamps follow the HOTEL's time zone
+// (sent by the API), not the browser's, so the UI and the server agree on arrival/departure dates.
 // Money is handled as integer minor units (cents) to avoid floating-point errors.
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -10,8 +11,31 @@ export function parseISO(iso) {
   const [y, m, d] = iso.split('-').map(Number);
   return new Date(y, m - 1, d);
 }
+let hotelTimeZone; // e.g. 'Africa/Nairobi'; undefined → browser time zone
+let todayFmt = null;
+export function setTimeZone(tz) {
+  try {
+    todayFmt = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' });
+    hotelTimeZone = tz;
+    dtFmt = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: tz });
+  } catch {
+    todayFmt = null; // unknown zone: fall back to the browser's
+  }
+}
+export const getTimeZone = () => hotelTimeZone;
 export function todayISO() {
-  return toISO(new Date());
+  return todayFmt ? todayFmt.format(new Date()) : toISO(new Date());
+}
+/** Current hour (0–23) in the hotel's time zone. */
+export function hotelHour() {
+  if (!hotelTimeZone) return new Date().getHours();
+  return Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: hotelTimeZone }).format(new Date()));
+}
+/** Calendar day (hotel time zone) of an ISO timestamp. */
+export function dayOf(ts) {
+  if (!ts) return '';
+  const d = new Date(ts);
+  return todayFmt ? todayFmt.format(d) : toISO(d);
 }
 export function addDays(iso, n) {
   const d = parseISO(iso);
@@ -36,7 +60,7 @@ export function eachDay(fromIso, toIsoExclusive) {
 
 const dateFmt = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
 const shortFmt = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short' });
-const dtFmt = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+let dtFmt = new Intl.DateTimeFormat('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
 const dowFmt = new Intl.DateTimeFormat('en-GB', { weekday: 'short' });
 
 export const fmtDate = (iso) => (iso ? dateFmt.format(parseISO(iso)) : '—');

@@ -216,8 +216,8 @@ class CancellationPolicyViewSet(AuditedModelViewSet):
     entity, audit_prefix = 'CancellationPolicy', 'policy'
     search_fields = ['name', 'description']
     ordering_fields = ['name', 'free_cancel_hours']
-    action_perms = {'list': ['roomtype.view', 'reservation.view', 'settings.manage'], 'retrieve': ['roomtype.view', 'reservation.view', 'settings.manage'],
-                    'default': ['settings.manage']}
+    readers = ['roomtype.view', 'reservation.view', 'settings.manage', 'availability.search']  # guests see policy terms
+    action_perms = {'list': readers, 'retrieve': readers, 'default': ['settings.manage']}
 
 
 # ── F01 room types & rate plans ──────────────────────────────────────────────
@@ -543,10 +543,14 @@ class ChargeViewSet(TenantMixin, mixins.ListModelMixin, mixins.RetrieveModelMixi
     filterset_class = ChargeFilter
     search_fields = ['description', 'reservation__code', 'reservation__guest__last_name', 'reservation__room__number']
     ordering_fields = ['posted_at', 'amount']
-    action_perms = {'list': ['charge.view'], 'retrieve': ['charge.view'], 'create': ['charge.post'], 'void': ['charge.post']}
+    action_perms = {'list': ['charge.view', 'invoice.view_own'], 'retrieve': ['charge.view', 'invoice.view_own'],
+                    'create': ['charge.post'], 'void': ['charge.post']}
 
     def get_queryset(self):
-        return super().get_queryset().select_related('reservation__guest', 'reservation__room', 'posted_by')
+        qs = super().get_queryset().select_related('reservation__guest', 'reservation__room', 'posted_by')
+        if is_guest(self.request.user):  # guests see the charges on their own folio only
+            qs = qs.filter(reservation__guest__user=self.request.user, is_void=False)
+        return qs
 
     @extend_schema(summary='Post a charge to an in-house reservation (step 5) — updates the invoice', request=S.ChargeCreateSerializer,
                    responses={201: S.ChargeSerializer})

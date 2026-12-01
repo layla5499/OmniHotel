@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Plus, Pencil, RotateCcw, ShieldCheck, History } from 'lucide-react';
+import { Plus, Pencil, ShieldCheck, History } from 'lucide-react';
 import { api } from '../services/api.js';
 import { useData } from '../context/DataContext.jsx';
 import { useAction } from '../hooks/useAction.js';
@@ -14,12 +14,12 @@ export default function SettingsPage() {
     <>
       <PageHeader title="Settings" description="Hotel profile, tax, cancellation rules and the audit trail." />
       <div style={{ marginBottom: 14 }}>
-        <Tabs value={tab} onChange={setTab} tabs={[{ value: 'hotel', label: 'Hotel' }, { value: 'policies', label: 'Cancellation policies', count: data.cancellationPolicies.length }, { value: 'audit', label: 'Audit log', count: data.auditLog.length }, { value: 'demo', label: 'Demo data' }]} />
+        <Tabs value={tab} onChange={setTab} tabs={[{ value: 'hotel', label: 'Hotel' }, { value: 'policies', label: 'Cancellation policies', count: data.cancellationPolicies.length }, { value: 'audit', label: 'Audit log', count: data.auditLog.length }, { value: 'demo', label: 'Data' }]} />
       </div>
       {tab === 'hotel' && <HotelForm />}
       {tab === 'policies' && <Policies />}
       {tab === 'audit' && <Audit />}
-      {tab === 'demo' && <DemoReset />}
+      {tab === 'demo' && <DemoData />}
     </>
   );
 }
@@ -116,19 +116,15 @@ function Audit() {
   );
 }
 
-function DemoReset() {
-  const toast = useToast();
-  const [open, setOpen] = useState(false);
-  const [pending, setPending] = useState(false);
+function DemoData() {
+  const data = useData();
   return (
-    <Card title="Demo data" subtitle="Frontend preview only. Removed once the Django API is connected.">
+    <Card title="Data source" subtitle="All records are stored in PostgreSQL through the OmniHotel API.">
       <div className="card-body stack" style={{ gap: 12 }}>
-        <p className="muted">The preview keeps its fictional data in this browser’s local storage so changes survive a refresh. Resetting restores the original seed (dates are regenerated relative to today).</p>
-        <div><Button variant="danger" icon={RotateCcw} onClick={() => setOpen(true)}>Reset demo data</Button></div>
+        <p className="muted">Every change on any screen is saved on the server and is visible to other users and after a browser refresh. The data is fictional and payments are simulated.</p>
+        <p className="muted">Last synchronised: <span className="mono">{fmtDateTime(data.loadedAt)}</span></p>
+        <p className="subtle" style={{ fontSize: 12 }}>Administrators can re-create the fictional demo hotels from the server with <span className="mono">python manage.py seed_demo --reset</span>. There is intentionally no delete-everything button in the UI.</p>
       </div>
-      <ConfirmDialog open={open} danger title="Reset all demo data?" message="All reservations, charges, payments and settings changed in this browser will be replaced by the original seed." confirmLabel="Reset data" loading={pending}
-        onClose={() => setOpen(false)}
-        onConfirm={async () => { setPending(true); await api.resetDemoData(); setPending(false); setOpen(false); toast.success('Demo data reset'); }} />
     </Card>
   );
 }

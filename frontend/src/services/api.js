@@ -1,68 +1,43 @@
-// API facade used by every page.
-// Phase 2: delegates to the browser demo store (with a small simulated network delay).
-// Phase 4: each function is swapped for a fetch() to /api/v1/… with JWT auth; pages stay unchanged.
-import * as store from './demoStore.js';
+// API facade used by every page (Phase 4: backed by the Django REST API + PostgreSQL).
+// Signatures are unchanged from the Phase 2 demo facade, so pages did not need rewrites.
+// The legacy browser demo store (demoStore.js) is no longer imported by the app.
+import * as store from './apiStore.js';
+import * as http from './http.js';
 
-export const ApiError = store.ApiError;
-export const MODE = 'demo'; // 'demo' | 'http' (Phase 4)
-
-// The signed-in user's id plays the role of the bearer token: the "server" (store) resolves it
-// to a fresh user record on every call, so role changes / deactivation take effect immediately.
-let sessionUserId = null;
-export function setSessionUser(id) {
-  sessionUserId = id || null;
-}
-function currentUser() {
-  const u = sessionUserId && store.getState().users.find((x) => x.id === sessionUserId);
-  if (!u || !u.active) throw new store.ApiError(401, 'Your session has expired. Please sign in again.');
-  return { ...u };
-}
-
-const latency = () => new Promise((r) => setTimeout(r, 180 + Math.random() * 220));
-
-function call(fn, { auth = true } = {}) {
-  return async (...args) => {
-    await latency();
-    try {
-      return structuredClone(auth ? fn(currentUser(), ...args) : fn(...args));
-    } catch (e) {
-      if (e instanceof store.ApiError) throw e;
-      console.error(e);
-      throw new store.ApiError(500, 'Unexpected error. Please try again.');
-    }
-  };
-}
+export const ApiError = http.ApiError;
+export const MODE = 'http';
 
 export const api = {
-  login: call(store.login, { auth: false }),
-  searchAvailability: call(store.searchAvailability),
-  createReservation: call(store.createReservation),
-  updateReservation: call(store.updateReservation),
-  confirmReservation: call(store.confirmReservation),
-  cancelPreview: call(store.cancelPreview),
-  cancelReservation: call(store.cancelReservation),
-  markNoShow: call(store.markNoShow),
-  checkIn: call(store.checkIn),
-  checkOut: call(store.checkOut),
-  postCharge: call(store.postCharge),
-  voidCharge: call(store.voidCharge),
-  recordPayment: call(store.recordPayment),
-  voidInvoice: call(store.voidInvoice),
-  createTask: call(store.createTask),
-  assignTask: call(store.assignTask),
-  advanceTask: call(store.advanceTask),
-  saveBlock: call(store.saveBlock),
-  closeBlock: call(store.closeBlock),
-  saveRoomType: call(store.saveRoomType),
-  saveRatePlan: call(store.saveRatePlan),
-  saveRoom: call(store.saveRoom),
-  setRoomHousekeeping: call(store.setRoomHousekeeping),
-  saveGuest: call(store.saveGuest),
-  savePolicy: call(store.savePolicy),
-  saveHotel: call(store.saveHotel),
-  saveUser: call(store.saveUser),
-  report: call(store.report),
-  resetDemoData: call(store.resetDemoData),
+  login: http.login,
+  logout: http.logout,
+  searchAvailability: store.searchAvailability,
+  createReservation: store.createReservation,
+  updateReservation: store.updateReservation,
+  confirmReservation: store.confirmReservation,
+  cancelPreview: store.cancelPreview,
+  cancelReservation: store.cancelReservation,
+  markNoShow: store.markNoShow,
+  checkIn: store.checkIn,
+  checkOut: store.checkOut,
+  postCharge: store.postCharge,
+  voidCharge: store.voidCharge,
+  recordPayment: store.recordPayment,
+  voidInvoice: store.voidInvoice,
+  createTask: store.createTask,
+  assignTask: store.assignTask,
+  advanceTask: store.advanceTask,
+  saveBlock: store.saveBlock,
+  closeBlock: store.closeBlock,
+  saveRoomType: store.saveRoomType,
+  saveRatePlan: store.saveRatePlan,
+  saveRoom: store.saveRoom,
+  setRoomHousekeeping: store.setRoomHousekeeping,
+  saveGuest: store.saveGuest,
+  savePolicy: store.savePolicy,
+  saveHotel: store.saveHotel,
+  saveUser: store.saveUser,
+  report: store.report,
+  refresh: store.refresh,
 };
 
 export const subscribe = store.subscribe;

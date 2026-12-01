@@ -1,62 +1,70 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { api, subscribe, getState, setSessionUser } from '../services/api.js';
+import { api } from '../services/api.js';
+import { hasStoredSession, http, setSessionLostHandler } from '../services/http.js';
+import { endSession, mappers, startSession } from '../services/apiStore.js';
+import { setTimeZone } from '../services/format.js';
 import { can } from '../services/permissions.js';
 
 const AuthContext = createContext(null);
-const SESSION_KEY = 'omnihotel.session';
 
-function readSession() {
-  try {
-    return sessionStorage.getItem(SESSION_KEY) || localStorage.getItem(SESSION_KEY);
-  } catch {
-    return null;
-  }
+function begin(me) {
+  const u = mappers.me(me);
+  if (me.hotel?.time_zone) setTimeZone(me.hotel.time_zone);
+  startSession(u);
+  return u;
 }
 
+/**
+ * Session state backed by JWT (Django SimpleJWT).
+ * status: 'restoring' (checking a stored refresh token after a page reload) | 'ready'.
+ */
 export function AuthProvider({ children }) {
-  const [userId, setUserId] = useState(readSession);
-  const [user, setUser] = useState(() => {
-    const id = readSession();
-    const u = id ? getState().users.find((x) => x.id === id && x.active) || null : null;
-    setSessionUser(u?.id);
-    return u;
-  });
+  const [user, setUser] = useState(null);
+  const [status, setStatus] = useState(() => (hasStoredSession() ? 'restoring' : 'ready'));
+  const [notice, setNotice] = useState('');
 
-  // Keep the user object fresh (e.g. role change / profile rename) and drop deactivated sessions.
+  // After a browser refresh: exchange the stored refresh token and load /me.
   useEffect(() => {
-    return subscribe((s) => {
-      if (!userId) return;
-      const u = s.users.find((x) => x.id === userId);
-      setUser(u && u.active ? { ...u } : null);
+    if (status !== 'restoring') return;
+    let live = true;
+    http
+      .get('me/')
+      .then((me) => live && setUser(begin(me)))
+      .catch((e) => live && e.status === 0 && setNotice(e.detail))
+      .finally(() => live && setStatus('ready'));
+    return () => {
+      live = false;
+    };
+  }, [status]);
+
+  useEffect(() => {
+    setSessionLostHandler(() => {
+      endSession();
+      setUser((u) => {
+        if (u) setNotice('Your session has expired. Please sign in again.');
+        return null;
+      });
     });
-  }, [userId]);
+  }, []);
 
   const login = useCallback(async (username, password, remember) => {
-    const u = await api.login(username, password);
-    try {
-      (remember ? localStorage : sessionStorage).setItem(SESSION_KEY, u.id);
-    } catch {
-      /* storage unavailable */
-    }
-    setSessionUser(u.id);
-    setUserId(u.id);
+    const me = await api.login(username, password, remember);
+    const u = begin(me);
+    setNotice('');
     setUser(u);
     return u;
   }, []);
 
-  const logout = useCallback(() => {
-    try {
-      sessionStorage.removeItem(SESSION_KEY);
-      localStorage.removeItem(SESSION_KEY);
-    } catch {
-      /* ignore */
-    }
-    setSessionUser(null);
-    setUserId(null);
+  const logout = useCallback(async () => {
+    await api.logout();
+    endSession();
     setUser(null);
   }, []);
 
-  const value = useMemo(() => ({ user, login, logout, can: (p) => can(user, p) }), [user, login, logout]);
+  const value = useMemo(
+    () => ({ user, status, notice, clearNotice: () => setNotice(''), login, logout, can: (p) => can(user, p) }),
+    [user, status, notice, login, logout],
+  );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

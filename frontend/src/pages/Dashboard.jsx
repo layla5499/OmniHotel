@@ -6,7 +6,7 @@ import { useData } from '../context/DataContext.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { BarChart, Card, EmptyState, Kpi, Logo, Skeleton, StatusBadge } from '../components/ui.jsx';
 import { ReservationModal } from '../components/domain.jsx';
-import { addDays, fmtDate, fmtDateTime, fmtMoneyShort, fmtPct, fmtShort, todayISO } from '../services/format.js';
+import { addDays, fmtDate, fmtDateTime, fmtMoneyShort, fmtPct, fmtShort, todayISO, hotelHour } from '../services/format.js';
 import { roomStatus } from '../services/rules.js';
 
 export default function Dashboard() {
@@ -57,7 +57,7 @@ export default function Dashboard() {
           <Logo height={44} />
           <div>
             <div className="eyebrow">{data.hotel.name} · {fmtDate(today)}</div>
-            <h2>Good {new Date().getHours() < 12 ? 'morning' : new Date().getHours() < 17 ? 'afternoon' : 'evening'}, <span>{user.name.split(' ')[0]}</span></h2>
+            <h2>Good {hotelHour() < 12 ? 'morning' : hotelHour() < 17 ? 'afternoon' : 'evening'}, <span>{user.name.split(' ')[0]}</span></h2>
           </div>
         </div>
         <div className="row">

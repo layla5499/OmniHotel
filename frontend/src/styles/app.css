@@ -348,3 +348,6 @@ table.table { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
   .table th, .table td { background: #fff !important; border-color: #ccc; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* Full-screen loading / error state while the API session or data loads (Phase 4) */
+.shell-loading { min-height: 100vh; display: grid; place-items: center; padding: var(--gutter, 16px); background: var(--bg, #060B14); }

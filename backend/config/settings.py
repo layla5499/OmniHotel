@@ -188,3 +188,6 @@ LOGGING = {
     'handlers': {'console': {'class': 'logging.StreamHandler'}},
     'root': {'handlers': ['console'], 'level': env('DJANGO_LOG_LEVEL', 'INFO')},
 }
+
+# Tests: normal mode needs CREATEDB; DJANGO_TEST_SCHEMA=omnihotel_test runs them in a throwaway schema instead.
+TEST_RUNNER = 'hotel.test_runner.OmniTestRunner'

@@ -182,7 +182,18 @@ export function CancelModal({ res, onClose }) {
   const data = useData();
   const act = useAction();
   const [reason, setReason] = useState('');
-  const q = useMemo(() => cancellationQuote(data.raw, res), [data.raw, res]);
+  // Estimate locally for an instant answer, then replace it with the server's authoritative preview.
+  const estimate = useMemo(() => cancellationQuote(data.raw, res), [data.raw, res]);
+  const [preview, setPreview] = useState(null);
+  const [previewError, setPreviewError] = useState('');
+  useEffect(() => {
+    let live = true;
+    api.cancelPreview(res.id).then((p) => live && setPreview(p)).catch((e) => live && setPreviewError(e.detail));
+    return () => {
+      live = false;
+    };
+  }, [res.id]);
+  const q = preview || estimate;
   const submit = async () => {
     const r = await act.run(() => api.cancelReservation(res.id, { reason }), {
       success: `${res.code} cancelled`,
@@ -199,6 +210,8 @@ export function CancelModal({ res, onClose }) {
           <br />
           {q.free ? 'No cancellation fee will be charged.' : `A fee of ${fmtMoney(q.fee)} (+ VAT) will be invoiced.`}
         </FormAlert>
+        {!preview && !previewError && <p className="subtle" style={{ fontSize: 12 }}>Checking the fee with the server…</p>}
+        {previewError && <p className="subtle" style={{ fontSize: 12 }}>Fee preview unavailable ({previewError}); the server applies the policy when you confirm.</p>}
         <p className="muted" style={{ fontSize: 13 }}>{q.policy?.description}</p>
         <Textarea label="Reason" required value={reason} error={act.errors.reason} maxLength={300} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Change of travel plans" />
       </div>

@@ -38,12 +38,22 @@ OmniHotel/
 └── docs/
 ```
 
-## Frontend data flow (Phase 2)
+## Frontend data flow (Phase 4)
 
 ```text
-Page ──calls──▶ services/api.js ──(Phase 2)──▶ services/demoStore.js  (localStorage, business rules)
-                               └─(Phase 4)──▶ fetch('/api/v1/…')      (Django REST, JWT)
+Page ──▶ services/api.js ──▶ services/apiStore.js ──▶ services/http.js ──fetch──▶ /api/v1/… (Django REST, JWT)
+            (same function       (role-aware snapshot,     (Bearer access token in memory,
+             signatures as        mappers API⇄UI shape,      rotating refresh token, 401 → refresh
+             Phase 2)             reload after every write)  → retry, errors → ApiError)
 ```
+
+* After sign-in, `apiStore` loads only the endpoints the role may read; each mutation calls the API and then reloads
+  the snapshot, so every screen shows what PostgreSQL holds (and the same data after a browser refresh).
+* Mapping: snake_case → camelCase, decimal strings → integer cents (exact), numeric ids → strings. Invoice totals and
+  today's room status come from the server (authoritative).
+* "Today" and timestamps use the hotel time zone sent by the API (`Africa/Nairobi`), not the browser's.
+* Loading (skeleton / session-restore screen), error (retry card), field-level validation (server messages under each
+  field), 403 → "Permission denied" toasts/pages, 409 → "Not allowed" with the server's reason.
 
 Pages never touch storage directly; they call `api.*` functions that return Promises and throw
 `ApiError { status, detail, fields }` — the same shape the DRF backend will return

@@ -6,7 +6,6 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { useAction } from '../hooks/useAction.js';
 import { Button, Card, Checkbox, DataTable, EmptyState, FormAlert, Input, Modal, PageHeader, Select, StatusBadge } from '../components/ui.jsx';
 import { ROLES } from '../services/permissions.js';
-import { DEMO_PASSWORD } from '../services/seed.js';
 
 export default function UsersPage() {
   const data = useData();
@@ -14,7 +13,7 @@ export default function UsersPage() {
   const [edit, setEdit] = useState(null);
   return (
     <>
-      <PageHeader title="Users & roles" description="Staff accounts and role assignments for this hotel. Roles drive what each person can see and do (enforced server-side from Phase 3)." actions={<Button variant="primary" icon={UserPlus} onClick={() => setEdit('new')}>Add staff user</Button>} />
+      <PageHeader title="Users & roles" description="Staff accounts and role assignments for this hotel. Roles drive what each person can see and do, enforced by the server." actions={<Button variant="primary" icon={UserPlus} onClick={() => setEdit('new')}>Add staff user</Button>} />
       <Card>
         <DataTable
           rows={data.users}
@@ -42,10 +41,10 @@ export default function UsersPage() {
 
 function UserForm({ u, onClose }) {
   const act = useAction();
-  const [f, setF] = useState(() => (u ? { ...u } : { name: '', username: '', email: '', role: 'receptionist', active: true }));
+  const [f, setF] = useState(() => (u ? { ...u } : { name: '', username: '', email: '', role: 'receptionist', active: true, password: '' }));
   const roles = Object.entries(ROLES).filter(([k]) => (u?.role === 'guest' ? k === 'guest' : k !== 'guest'));
   const submit = async () => {
-    const r = await act.run(() => api.saveUser(f, u?.id || null), { success: u ? 'User updated' : 'User created', successMsg: u ? undefined : `Temporary demo password: ${DEMO_PASSWORD}` });
+    const r = await act.run(() => api.saveUser(f, u?.id || null), { success: u ? 'User updated' : 'User created', successMsg: u ? undefined : 'Share the initial password with the user privately.' });
     if (r.ok) onClose();
   };
   return (
@@ -57,7 +56,8 @@ function UserForm({ u, onClose }) {
         <Input label="Email" type="email" required value={f.email} error={act.errors.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
         <Select label="Role" required value={f.role} error={act.errors.role} options={roles.map(([value, label]) => ({ value, label }))} onChange={(e) => setF({ ...f, role: e.target.value })} />
         {u && <Checkbox label="Account active" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} />}
-        {!u && <p className="subtle span-2" style={{ fontSize: 12 }}>Passwords are hashed and set via an invitation flow in the backend phase. In this preview, new users sign in with the shared demo password.</p>}
+        <Input label={u ? 'New password (optional)' : 'Initial password'} type="password" autoComplete="new-password" required={!u} value={f.password || ''} error={act.errors.password} onChange={(e) => setF({ ...f, password: e.target.value })} />
+        <p className="subtle span-2" style={{ fontSize: 12 }}>Passwords are hashed on the server and must be at least 8 characters, not common and not entirely numeric.{u ? ' Leave blank to keep the current password.' : ''}</p>
       </div>
     </Modal>
   );

@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { useToast } from '../context/ToastContext.jsx';
 import { Button, Checkbox, FormAlert, Input, Logo } from '../components/ui.jsx';
 import { homePathFor, ROLES } from '../services/permissions.js';
-import { DEMO_PASSWORD } from '../services/seed.js';
+import { DEMO_PASSWORD } from '../services/constants.js';
 
 const DEMO = [
   { username: 'amina.guest', role: 'guest', name: 'Amina Wanjiru' },
@@ -15,7 +15,7 @@ const DEMO = [
 ];
 
 export default function Login() {
-  const { user, login } = useAuth();
+  const { user, login, notice, clearNotice } = useAuth();
   const toast = useToast();
   const nav = useNavigate();
   const loc = useLocation();
@@ -32,6 +32,7 @@ export default function Login() {
     setPending(true);
     setErrors({});
     setFormError('');
+    clearNotice();
     try {
       const u = await login(creds.username, creds.password, creds.remember);
       toast.success(`Welcome, ${u.name.split(' ')[0]}`, `Signed in as ${ROLES[u.role]}.`);
@@ -78,7 +79,7 @@ export default function Login() {
             <p className="muted" style={{ marginTop: 6 }}>Use your OmniHotel account to continue.</p>
           </div>
           <form className="stack" style={{ gap: 14 }} onSubmit={submit} noValidate>
-            <FormAlert>{formError && !Object.keys(errors).length ? formError : ''}</FormAlert>
+            <FormAlert>{formError && !Object.keys(errors).length ? formError : notice}</FormAlert>
             <Input label="Username" autoComplete="username" value={form.username} error={errors.username} onChange={(e) => setForm({ ...form, username: e.target.value })} required />
             <Input label="Password" type="password" autoComplete="current-password" value={form.password} error={errors.password} onChange={(e) => setForm({ ...form, password: e.target.value })} required />
             <Checkbox label="Keep me signed in on this device" checked={form.remember} onChange={(e) => setForm({ ...form, remember: e.target.checked })} />

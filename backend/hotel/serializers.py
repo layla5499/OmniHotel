@@ -30,9 +30,15 @@ def clean(value):
 
 # ── users / auth ─────────────────────────────────────────────────────────────
 class HotelBriefSerializer(serializers.ModelSerializer):
+    time_zone = serializers.SerializerMethodField()
+
     class Meta:
         model = Hotel
-        fields = ['id', 'code', 'name', 'city', 'currency', 'tax_rate']
+        fields = ['id', 'code', 'name', 'city', 'currency', 'tax_rate', 'time_zone']
+
+    def get_time_zone(self, obj) -> str:
+        from django.conf import settings
+        return settings.TIME_ZONE
 
 
 class MeSerializer(serializers.ModelSerializer):
@@ -177,10 +183,17 @@ class RegisterSerializer(serializers.Serializer):
 
 # ── configuration (F01, F02, F11, hotel) ─────────────────────────────────────
 class HotelSerializer(serializers.ModelSerializer):
+    time_zone = serializers.SerializerMethodField()
+
     class Meta:
         model = Hotel
-        fields = ['id', 'code', 'name', 'city', 'address', 'phone', 'email', 'currency', 'tax_rate', 'check_in_time', 'check_out_time', 'updated_at']
+        fields = ['id', 'code', 'name', 'city', 'address', 'phone', 'email', 'currency', 'tax_rate', 'check_in_time', 'check_out_time',
+                  'time_zone', 'updated_at']
         read_only_fields = ['id', 'code', 'currency', 'updated_at']
+
+    def get_time_zone(self, obj) -> str:
+        from django.conf import settings
+        return settings.TIME_ZONE
 
     def validate_name(self, v):
         if len(clean(v)) < 3:
@@ -398,7 +411,8 @@ class GuestSerializer(serializers.ModelSerializer):
     class Meta:
         model = Guest
         fields = ['id', 'first_name', 'last_name', 'name', 'email', 'phone', 'country', 'id_document', 'vip', 'notes',
-                  'has_account', 'reservation_count', 'created_at', 'updated_at']
+                  'user_id', 'has_account', 'reservation_count', 'created_at', 'updated_at']
+        read_only_fields = ['user_id']
         lenient = {'required': False, 'allow_blank': True}
         extra_kwargs = {'first_name': lenient, 'last_name': lenient, 'phone': lenient,
                         'country': {**lenient, 'max_length': 60}}
@@ -475,7 +489,7 @@ class ReservationSerializer(serializers.ModelSerializer):
         fields = ['id', 'code', 'status', 'guest_id', 'guest_name', 'room_id', 'room_number', 'room_type_id', 'room_type_name',
                   'rate_plan_id', 'rate_plan_name', 'check_in', 'check_out', 'nights', 'adults', 'children', 'nightly_rate',
                   'room_total', 'source', 'notes', 'cancelled_at', 'cancellation_fee', 'cancellation_reason', 'invoice', 'stay',
-                  'created_at', 'updated_at']
+                  'created_by_id', 'created_at', 'updated_at']
         read_only_fields = fields
 
     def get_room_total(self, obj) -> str:
@@ -536,7 +550,7 @@ class StaySerializer(serializers.ModelSerializer):
     class Meta:
         model = Stay
         fields = ['id', 'reservation_id', 'reservation_code', 'guest_name', 'room_id', 'room_number', 'status', 'checked_in_at',
-                  'checked_in_by_name', 'checked_out_at', 'checked_out_by_name']
+                  'checked_in_by_id', 'checked_in_by_name', 'checked_out_at', 'checked_out_by_id', 'checked_out_by_name']
 
 
 # ── F09 charges / F10 invoices & payments ────────────────────────────────────
@@ -549,7 +563,7 @@ class ChargeSerializer(serializers.ModelSerializer):
     class Meta:
         model = Charge
         fields = ['id', 'reservation_id', 'reservation_code', 'guest_name', 'room_number', 'category', 'description', 'quantity',
-                  'unit_price', 'amount', 'posted_at', 'posted_by_name', 'is_void', 'void_reason', 'voided_at']
+                  'unit_price', 'amount', 'posted_at', 'posted_by_id', 'posted_by_name', 'is_void', 'void_reason', 'voided_at']
 
 
 class ChargeCreateSerializer(serializers.Serializer):
@@ -566,7 +580,7 @@ class PaymentSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Payment
-        fields = ['id', 'invoice_id', 'invoice_number', 'amount', 'method', 'reference', 'status', 'created_at', 'created_by_name']
+        fields = ['id', 'invoice_id', 'invoice_number', 'amount', 'method', 'reference', 'status', 'created_at', 'created_by_id', 'created_by_name']
 
 
 class PaymentCreateSerializer(serializers.Serializer):
@@ -639,8 +653,8 @@ class MaintenanceBlockSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = MaintenanceBlock
-        fields = ['id', 'room_id', 'room_number', 'reason', 'start_date', 'end_date', 'status', 'display_status', 'created_by_name',
-                  'completed_at', 'created_at', 'updated_at']
+        fields = ['id', 'room_id', 'room_number', 'reason', 'start_date', 'end_date', 'status', 'display_status', 'created_by_id',
+                  'created_by_name', 'completed_at', 'created_at', 'updated_at']
 
     def get_display_status(self, obj) -> str:
         return services.block_display_status(obj)

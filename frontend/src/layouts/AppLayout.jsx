@@ -67,10 +67,10 @@ export default function AppLayout() {
               <span>{ROLES[user.role]}</span>
             </div>
           </div>
-          <Button variant="ghost" icon={LogOut} onClick={() => { logout(); nav('/login'); }} aria-label="Sign out" title="Sign out" />
+          <Button variant="ghost" icon={LogOut} onClick={async () => { await logout(); nav('/login'); }} aria-label="Sign out" title="Sign out" />
         </header>
         <div className="demo-banner" role="note">
-          <FlaskConical size={14} /> Frontend preview — data is fictional and stored only in this browser. Server persistence arrives with the Django API.
+          <FlaskConical size={14} /> Assessment prototype: connected to the OmniHotel API (PostgreSQL). All data is fictional and payments are simulated.
         </div>
         <main className="content" id="main">
           <Outlet />

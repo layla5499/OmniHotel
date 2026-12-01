@@ -9,8 +9,14 @@ import { canAny, homePathFor } from './services/permissions.js';
 import { EmptyState } from './components/ui.jsx';
 
 function RequireAuth({ children }) {
-  const { user } = useAuth();
+  const { user, status } = useAuth();
   const loc = useLocation();
+  if (status === 'restoring')
+    return (
+      <div className="shell-loading" role="status" aria-live="polite">
+        <span className="muted">Restoring your session…</span>
+      </div>
+    );
   if (!user) return <Navigate to="/login" replace state={{ from: loc.pathname }} />;
   return children;
 }

@@ -65,6 +65,9 @@ export function openStayForRoom(state, roomId) {
 
 /** Derived operational room status shown across the app. */
 export function roomStatus(state, room, date = todayISO()) {
+  if (!room) return 'available';
+  // Today's status is derived by the server (it sees blocks/stays the current role may not list).
+  if (room.serverStatus && date === todayISO()) return room.serverStatus;
   if (!room.active) return 'inactive';
   if (roomBlocks(state, room.id, date, addDays(date, 1)).length) return 'maintenance';
   if (openStayForRoom(state, room.id)) return 'occupied';
@@ -131,6 +134,7 @@ export function invoiceLines(state, invoice) {
 }
 
 export function invoiceTotals(state, invoice) {
+  if (invoice?.server) return { lines: invoiceLines(state, invoice), ...invoice.server }; // authoritative server totals
   const hotel = state.hotels.find((h) => h.id === invoice.hotelId);
   const lines = invoiceLines(state, invoice);
   const subtotal = lines.reduce((s, l) => s + l.amount, 0);
@@ -144,6 +148,7 @@ export function invoiceTotals(state, invoice) {
 
 /** Status after any change to lines/payments. 'open' = guest still in house. */
 export function deriveInvoiceStatus(state, invoice) {
+  if (invoice.server) return invoice.status;
   if (invoice.status === 'void') return 'void';
   const { total, paid } = invoiceTotals(state, invoice);
   if (total > 0 && paid >= total) return 'paid';

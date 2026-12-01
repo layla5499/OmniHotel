@@ -309,7 +309,10 @@ class PermissionTests(Base):
 
         self.login('amina.guest')  # guest
         self.assertEqual(self.client.get(f'{API}/reports/summary/').status_code, 403)
-        self.assertEqual(self.client.get(f'{API}/charges/').status_code, 403)
+        own_charges = self.client.get(f'{API}/charges/', {'page_size': 100})  # own folio only
+        self.assertEqual(own_charges.status_code, 200)
+        self.assertTrue(all(c['reservation_code'] in ('OH-1024', 'OH-1029') for c in own_charges.data['results']))
+        self.assertEqual(self.client.post(f'{API}/charges/', {}, format='json').status_code, 403)
         self.assertEqual(self.client.post(f'{API}/reservations/{self.res("OH-1022").id}/check-in/').status_code, 403)
 
     def test_guest_sees_only_own_records(self):

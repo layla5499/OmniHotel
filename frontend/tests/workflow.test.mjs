@@ -145,33 +145,32 @@ t('report: 30-day series, sane occupancy, revenue > 0', () => {
 });
 t('report: invalid range rejected', () => expectErr(() => S.report(mgr, { from: T, to: addDays(T, -1) }), 400));
 
-// The page-facing facade must attach the session user (regression: it once didn't).
-const { api, setSessionUser } = await import('../src/services/api.js');
-const at = async (name, fn) => {
-  try {
-    await fn();
-    pass++;
-    console.log('PASS', name);
-  } catch (e) {
-    console.log('FAIL', name, '->', e.detail || e.message);
-    process.exitCode = 1;
-  }
-};
-await at('facade: signed-in manager can run a report', async () => {
-  setSessionUser('u4');
-  const rep = await api.report({ from: addDays(T, -6), to: T });
-  assert.equal(rep.series.length, 7);
+// Phase 4 API adapter: exact money conversion and record mapping (no floats, string ids, camelCase).
+const { cents, mappers } = await import('../src/services/apiStore.js');
+t('adapter: decimal strings convert to exact integer cents', () => {
+  assert.equal(cents('14000.00'), 1400000);
+  assert.equal(cents('0.10'), 10);
+  assert.equal(cents('1234.5'), 123450);
+  assert.equal(cents('-75.05'), -7505);
+  assert.equal(cents(null), 0);
+  assert.equal(cents('0.10') + cents('0.20'), cents('0.30')); // integer sums: no 0.1 + 0.2 float drift
 });
-await at('facade: receptionist check-in via api works; guest gets 403', async () => {
-  setSessionUser('u1');
-  await assert.rejects(api.checkIn('res22'), (e) => e.status === 403);
-  setSessionUser('u2');
-  const out = await api.checkIn('res22');
-  assert.equal(out.reservation.status, 'checked_in');
+t('adapter: API reservation maps to the page shape', () => {
+  const r = mappers.reservation({ id: 7, code: 'OH-1040', guest_id: 3, room_id: 12, room_type_id: 1, rate_plan_id: 2, check_in: '2026-12-01',
+    check_out: '2026-12-03', adults: 2, children: 0, status: 'confirmed', nightly_rate: '8075.00', source: 'website', notes: '',
+    created_at: '2026-12-01T06:00:00+03:00', created_by_id: 1, cancelled_at: null, cancellation_fee: '0.00', cancellation_reason: '' }, '1');
+  assert.equal(r.id, '7');
+  assert.equal(r.roomId, '12');
+  assert.equal(r.nightlyRate, 807500);
+  assert.equal(r.checkIn, '2026-12-01');
 });
-await at('facade: no session -> 401', async () => {
-  setSessionUser(null);
-  await assert.rejects(api.report({ from: T, to: T }), (e) => e.status === 401);
+t('adapter: invoice keeps the server totals authoritative', () => {
+  const inv = mappers.invoice({ id: 5, number: 'INV-5023', reservation_id: 7, status: 'partially_paid', subtotal: '19150.00', tax_amount: '3064.00',
+    tax_rate: '16.00', total: '22214.00', amount_paid: '20000.00', balance: '2214.00', issued_at: null, created_at: '2026-12-01T06:00:00+03:00' }, '1');
+  const totals = invoiceTotals({ reservations: [], charges: [], roomTypes: [], ratePlans: [], hotels: [], payments: [] }, inv);
+  assert.equal(totals.total, 2221400);
+  assert.equal(totals.balance, 221400);
+  assert.equal(totals.paid, 2000000);
 });
 
 console.log(`\n${pass} checks passed${process.exitCode ? ' - SOME FAILED' : ''}`);

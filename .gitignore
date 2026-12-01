@@ -9,3 +9,4 @@ __pycache__/
 dist/
 *.logstaticfiles/
 media/
+e2e-output/
